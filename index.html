@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kazakhstan City Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #dcecf7; }
+    #map { position: fixed; inset: 0; }
+    .panel {
+      position: absolute; z-index: 1000; left: 18px; bottom: 18px;
+      width: min(360px, calc(100% - 36px)); background: rgba(255,255,255,.96);
+      border-radius: 14px; box-shadow: 0 8px 24px rgba(24,53,78,.22); padding: 16px;
+    }
+    .eyebrow { color: #64748b; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+    h1 { margin: 4px 0 10px; font-size: 22px; }
+    .controls { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; }
+    button {
+      border: 0; border-radius: 9px; min-height: 44px; cursor: pointer;
+      background: #0ea5e9; color: white; font-weight: 800; font-size: 16px;
+    }
+    button.secondary { background: #e2e8f0; color: #334155; }
+    button:hover { filter: brightness(.96); }
+    #auto { width: 100%; margin-top: 8px; }
+    .city-list {
+      position: absolute; z-index: 1000; right: 18px; top: 18px;
+      width: 230px; max-height: calc(100% - 36px); overflow: auto;
+      background: rgba(255,255,255,.96); border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(24,53,78,.22); padding: 8px;
+    }
+    .city-button {
+      display: block; width: 100%; min-height: 38px; margin: 2px 0;
+      background: transparent; color: #334155; text-align: left; padding: 8px 10px;
+    }
+    .city-button.active { background: #e0f2fe; color: #0369a1; }
+    @media (max-width: 700px) {
+      .city-list { right: 10px; top: 10px; width: 180px; max-height: 38%; }
+      .panel { left: 10px; bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <aside class="panel" aria-live="polite">
+    <div class="eyebrow">Kazakhstan city tour</div>
+    <h1 id="city-title">Astana</h1>
+    <div class="controls">
+      <button id="previous" class="secondary" aria-label="Previous city">‹</button>
+      <button id="visit">Visit city</button>
+      <button id="next" class="secondary" aria-label="Next city">›</button>
+    </div>
+    <button id="auto" class="secondary">Start auto tour</button>
+  </aside>
+  <nav id="city-list" class="city-list" aria-label="Cities"></nav>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const cities = [
+      ["Astana", 51.1694, 71.4491], ["Almaty", 43.2220, 76.8512],
+      ["Shymkent", 42.3150, 69.5869], ["Karaganda", 49.8047, 73.1094],
+      ["Aktobe", 50.2839, 57.1670], ["Taraz", 42.9000, 71.3667],
+      ["Kyzylorda", 44.8488, 65.4820], ["Ust-Kamenogorsk", 49.9480, 82.6287],
+      ["Pavlodar", 52.2873, 76.9674], ["Semey", 50.4110, 80.2275],
+      ["Atyrau", 47.1167, 51.8833], ["Kostanay", 53.2141, 63.6246],
+      ["Petropavl", 54.8751, 69.1628], ["Turkistan", 43.3012, 68.2698],
+      ["Oral", 51.2333, 51.3667], ["Aktau", 43.6350, 51.1697],
+      ["Kokshetau", 53.2833, 69.3833]
+    ];
+
+    const map = L.map("map", { zoomControl: false }).setView([48.0196, 66.9237], 5);
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const markers = [];
+    const list = document.getElementById("city-list");
+    let current = 0;
+    let timer = null;
+
+    cities.forEach(([name, lat, lng], index) => {
+      const marker = L.circleMarker([lat, lng], {
+        radius: 7, color: "#0369a1", weight: 2, fillColor: "#38bdf8", fillOpacity: 1
+      }).addTo(map).bindTooltip(name, { direction: "top" });
+      marker.on("click", () => selectCity(index, true));
+      markers.push(marker);
+
+      const button = document.createElement("button");
+      button.className = "city-button";
+      button.textContent = name;
+      button.addEventListener("click", () => selectCity(index, true));
+      list.appendChild(button);
+    });
+
+    function selectCity(index, zoom) {
+      current = (index + cities.length) % cities.length;
+      const [name, lat, lng] = cities[current];
+      document.getElementById("city-title").textContent = name;
+      document.querySelectorAll(".city-button").forEach((button, i) => {
+        button.classList.toggle("active", i === current);
+      });
+      markers.forEach((marker, i) => {
+        marker.setStyle(i === current
+          ? { radius: 12, color: "#b45309", fillColor: "#fbbf24", weight: 3 }
+          : { radius: 7, color: "#0369a1", fillColor: "#38bdf8", weight: 2 });
+      });
+      if (zoom) map.flyTo([lat, lng], 8, { duration: 1.2 });
+    }
+
+    document.getElementById("previous").addEventListener("click", () => selectCity(current - 1, true));
+    document.getElementById("next").addEventListener("click", () => selectCity(current + 1, true));
+    document.getElementById("visit").addEventListener("click", () => {
+      const [, lat, lng] = cities[current];
+      map.flyTo([lat, lng], 9, { duration: 1.5 });
+    });
+
+    document.getElementById("auto").addEventListener("click", (event) => {
+      if (timer) {
+        clearInterval(timer); timer = null;
+        event.target.textContent = "Start auto tour";
+      } else {
+        selectCity(current, true);
+        event.target.textContent = "Stop auto tour";
+        timer = setInterval(() => selectCity(current + 1, true), 2200);
+      }
+    });
+
+    selectCity(0, false);
+  </script>
+</body>
+</html>
